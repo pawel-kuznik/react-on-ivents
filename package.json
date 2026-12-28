@@ -60,6 +60,6 @@
     ]
   },
   "dependencies": {
-    "@pawel-kuznik/blindsight": "^1.0.0"
+    "@pawel-kuznik/blindsight": "^2.0.0"
   }
 }

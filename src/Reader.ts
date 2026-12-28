@@ -180,15 +180,26 @@ export class Reader<TReturn, TParam = void> implements EmitterLike {
 
     private wrapPromise(promise: Promise<TReturn>) : AbortablePromise<TReturn> {
 
-        return new AbortablePromise(promise.then(result => {
-            this._result = result;
-            this._emitter.trigger('done');
-            return result;
-        }, reason => {
-            this._error = reason;
-            this._emitter.trigger('error');
-            throw reason;
-        }));
+        return new AbortablePromise<TReturn>((resolve, reject, signal) => {
+
+            promise.then(result => {
+
+                // a late result of an aborted read must not override the current state
+                if (signal.aborted) return;
+
+                this._result = result;
+                this._emitter.trigger('done');
+                resolve(result);
+            }, reason => {
+
+                // a late error of an aborted read must not override the current state
+                if (signal.aborted) return;
+
+                this._error = reason;
+                this._emitter.trigger('error');
+                reject(reason);
+            });
+        });
     }
 
     

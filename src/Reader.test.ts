@@ -117,6 +117,47 @@ describe('Reader', () => {
             if (reader.result == 16) done(); 
         });
     });
+    it('should ignore a late result of a read that was aborted by a parameter change', async () => {
+
+        const resolvers: Record<number, (value: number) => void> = { };
+        const reader = new Reader<number, number>((param: number) => new Promise(resolve => {
+            resolvers[param] = resolve;
+        }));
+
+        const done = jest.fn();
+        reader.on('done', done);
+
+        const first = reader.start(1);
+        const second = reader.start(2);
+
+        resolvers[2](2);
+        expect(await second).toEqual(2);
+
+        resolvers[1](1);
+        expect(await first).toBeUndefined();
+
+        expect(reader.result).toEqual(2);
+        expect(done).toHaveBeenCalledTimes(1);
+    });
+    it('should ignore a late error of a read that was reset', async () => {
+
+        let rejectFetch: (reason: any) => void = () => { };
+        const reader = new Reader<number>(() => new Promise((_, reject) => {
+            rejectFetch = reject;
+        }));
+
+        const error = jest.fn();
+        reader.on('error', error);
+
+        const started = reader.start();
+        reader.reset();
+
+        rejectFetch(Error('late'));
+        expect(await started).toBeUndefined();
+
+        expect(reader.error).toBeUndefined();
+        expect(error).not.toHaveBeenCalled();
+    });
     it('should call done event when event stream updated', done => {
 
         class TestStream extends ReaderStream<number, number> {
